@@ -1,0 +1,61 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main id="main" class="wrap main">
+  <div id="banner" class="banner" hidden></div>
+
+  <div class="layout">
+    <section class="panel" aria-labelledby="t-res">
+      <header class="panel-h">
+        <h2 id="t-res">候選人得票情形</h2>
+        <div class="seg" role="group" aria-label="排序方式">
+          <button type="button" data-sort="votes" aria-pressed="true">依得票數</button>
+          <button type="button" data-sort="number" aria-pressed="false">依號次</button>
+        </div>
+      </header>
+      <div id="cand-list" class="cand-list"></div>
+      <footer class="panel-f">
+        <span>有效票數 <b id="f-valid">0</b></span>
+        <span>無效票數 <b id="f-invalid">0</b></span>
+        <span>投票數 <b id="f-cast">0</b></span>
+      </footer>
+    </section>
+
+    <aside class="side">
+      <section class="panel" aria-labelledby="t-prog">
+        <header class="panel-h"><h2 id="t-prog">開票進度</h2></header>
+        <div class="prog">
+          <div class="prog-n"><b id="p-done">0</b><span>／</span><em id="p-total">0</em><small>個投開票所</small></div>
+          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="p-bar"><i></i></div>
+          <p class="prog-d"><span id="p-pct">0.00%</span> 已完成，開票中 <b id="p-counting">0</b> 所，尚未開票 <b id="p-pending">0</b> 所</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="t-stat">
+        <header class="panel-h"><h2 id="t-stat">投票統計</h2></header>
+        <dl class="stats">
+          <div><dt>選舉人數</dt><dd id="s-electors">0</dd></div>
+          <div><dt>已開票所選舉人數</dt><dd id="s-counted">0</dd></div>
+          <div><dt>投票率</dt><dd id="s-rate">0.00%</dd></div>
+          <div><dt>第一、二名票差</dt><dd id="s-lead">0</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel" aria-labelledby="t-feed">
+        <header class="panel-h"><h2 id="t-feed">最新開出</h2></header>
+        <ol class="feed" id="feed"><li class="feed-empty">尚未有投開票所完成開票</li></ol>
+      </section>
+    </aside>
+  </div>
+
+  <section class="panel trend" aria-labelledby="t-trend">
+    <header class="panel-h">
+      <h2 id="t-trend">得票率走勢</h2>
+      <span class="hint">橫軸為開票進度，縱軸為累計得票率</span>
+    </header>
+    <div id="legend" class="legend"></div>
+    <div id="trend" class="trend-body"></div>
+  </section>
+</main>
+
+<%- include('partials/footer', { scripts: ['trend-chart', 'index'] }) %>

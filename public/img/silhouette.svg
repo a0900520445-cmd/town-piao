@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 96" preserveAspectRatio="xMidYMax slice">
+  <g fill="#fff" fill-opacity=".88">
+    <ellipse cx="40" cy="36" rx="15" ry="17.5"/>
+    <path d="M8 96c0-19 13-30 32-30s32 11 32 30z"/>
+  </g>
+</svg>

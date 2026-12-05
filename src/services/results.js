@@ -1,0 +1,266 @@
+'use strict';
+/**
+ * 開票結果計算
+ * ------------------------------------------------------------
+ * 規則（與中選會公布方式一致）：
+ *   1. 只有狀態為「已完成」的投開票所，才會列入公布的得票數。
+ *   2. 得票率 ＝ 候選人得票數 ÷ 有效票總數。
+ *   3. 投票率 ＝ 已開票所的投票數（有效＋無效）÷ 已開票所的選舉人數。
+ */
+const crypto = require('crypto');
+const { db, unwrap, fetchAll } = require('../db');
+
+const TTL_MS = 3000;
+let cache = null; // { at, data }
+let inflight = null;
+
+const sha = (value) => crypto.createHash('sha1').update(JSON.stringify(value)).digest('hex').slice(0, 12);
+const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+
+async function getCurrentElection() {
+  const rows = unwrap(await db.from('elections').select('*').eq('is_current', true).limit(1));
+  return rows[0] || null;
+}
+
+async function loadRaw(election) {
+  const [candidates, stations, votes, announcements] = await Promise.all([
+    fetchAll(() => db.from('candidates').select('*').eq('election_id', election.id).order('number')),
+    fetchAll(() => db.from('stations').select('*').eq('election_id', election.id).order('code')),
+    fetchAll(() =>
+      db
+        .from('station_votes')
+        .select('station_id,candidate_id,votes')
+        .eq('election_id', election.id)
+        .order('station_id')
+        .order('candidate_id')
+    ),
+    db
+      .from('announcements')
+      .select('id,title,body,level,pinned,created_at,updated_at')
+      .eq('published', true)
+      .or(`election_id.is.null,election_id.eq.${election.id}`)
+      .order('pinned', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(30)
+      .then(unwrap),
+  ]);
+  return { candidates, stations, votes, announcements };
+}
+
+/** 純函式：由原始資料算出前台需要的所有數字 */
+function compute(election, raw) {
+  const { candidates, stations, votes, announcements } = raw;
+
+  // stationId -> Map(candidateId -> votes)
+  const byStation = new Map();
+  for (const v of votes) {
+    if (!byStation.has(v.station_id)) byStation.set(v.station_id, new Map());
+    byStation.get(v.station_id).set(v.candidate_id, v.votes);
+  }
+
+  const done = stations.filter((s) => s.status === 'done');
+  const counting = stations.filter((s) => s.status === 'counting').length;
+  const totals = new Map(candidates.map((c) => [c.id, 0]));
+  let invalid = 0;
+  let electorsDone = 0;
+
+  for (const s of done) {
+    invalid += s.invalid_votes;
+    electorsDone += s.electors;
+    const m = byStation.get(s.id);
+    if (!m) continue;
+    for (const [cid, n] of m) if (totals.has(cid)) totals.set(cid, totals.get(cid) + n);
+  }
+
+  const valid = sum([...totals.values()]);
+  const cast = valid + invalid;
+  const stationElectors = sum(stations.map((s) => s.electors));
+  const electorsAll = election.total_electors > 0 ? election.total_electors : stationElectors;
+  const electorsRemaining = sum(stations.filter((s) => s.status !== 'done').map((s) => s.electors));
+
+  /* 候選人（依號次排序，另附名次） */
+  const list = candidates.map((c) => ({
+    id: c.id,
+    number: c.number,
+    name: c.name,
+    party: c.party,
+    partyColor: c.party_color,
+    slogan: c.slogan,
+    photoUrl: c.photo_url,
+    isElected: c.is_elected,
+    votes: totals.get(c.id) || 0,
+    share: 0,
+    rank: 0,
+  }));
+  const ranked = [...list].sort((a, b) => b.votes - a.votes || a.number - b.number);
+  let prevVotes = null;
+  let prevRank = 0;
+  ranked.forEach((c, i) => {
+    c.share = valid > 0 ? c.votes / valid : 0;
+    c.rank = c.votes === prevVotes ? prevRank : i + 1;
+    prevVotes = c.votes;
+    prevRank = c.rank;
+  });
+
+  /* 領先與「確定當選」判斷：領先票數大於所有未開票所選舉人數總和，後面的人就追不上了 */
+  const first = ranked[0];
+  const second = ranked[1];
+  const lead = first && second ? first.votes - second.votes : first ? first.votes : 0;
+  const secured = Boolean(first) && done.length > 0 && (second ? lead > electorsRemaining : done.length === stations.length);
+
+  /* 最新開出的投開票所 */
+  const recent = done
+    .filter((s) => s.counted_at)
+    .sort((a, b) => new Date(b.counted_at) - new Date(a.counted_at))
+    .slice(0, 10)
+    .map((s) => {
+      const m = byStation.get(s.id) || new Map();
+      let leaderId = null;
+      let best = -1;
+      for (const [cid, n] of m) if (n > best) { best = n; leaderId = cid; }
+      return {
+        id: s.id,
+        code: s.code,
+        name: s.name,
+        village: s.village,
+        countedAt: s.counted_at,
+        valid: sum([...m.values()]),
+        invalid: s.invalid_votes,
+        leaderId,
+      };
+    });
+
+  /* 各里彙整 */
+  const villageMap = new Map();
+  for (const s of stations) {
+    if (!villageMap.has(s.village)) villageMap.set(s.village, []);
+    villageMap.get(s.village).push(s);
+  }
+  const villages = [...villageMap.entries()].map(([name, list2]) => {
+    const vTotals = {};
+    candidates.forEach((c) => (vTotals[c.id] = 0));
+    let vInvalid = 0;
+    let vElectorsDone = 0;
+    const rows = list2.map((s) => {
+      const m = byStation.get(s.id) || new Map();
+      const isDone = s.status === 'done';
+      const stVotes = {};
+      if (isDone) {
+        candidates.forEach((c) => {
+          stVotes[c.id] = m.get(c.id) || 0;
+          vTotals[c.id] += stVotes[c.id];
+        });
+        vInvalid += s.invalid_votes;
+        vElectorsDone += s.electors;
+      }
+      const stValid = sum(Object.values(stVotes));
+      return {
+        id: s.id,
+        code: s.code,
+        name: s.name,
+        status: s.status,
+        electors: s.electors,
+        votes: isDone ? stVotes : null,
+        valid: isDone ? stValid : null,
+        invalid: isDone ? s.invalid_votes : null,
+        countedAt: s.counted_at,
+      };
+    });
+    const vValid = sum(Object.values(vTotals));
+    let leaderId = null;
+    let best = 0;
+    for (const [cid, n] of Object.entries(vTotals)) if (n > best) { best = n; leaderId = cid; }
+    const doneCount = list2.filter((s) => s.status === 'done').length;
+    return {
+      name,
+      stationCount: list2.length,
+      doneCount,
+      status: doneCount === list2.length ? 'done' : list2.some((s) => s.status !== 'pending') ? 'counting' : 'pending',
+      electors: sum(list2.map((s) => s.electors)),
+      votes: vTotals,
+      valid: vValid,
+      invalid: vInvalid,
+      turnout: vElectorsDone > 0 ? (vValid + vInvalid) / vElectorsDone : 0,
+      leaderId,
+      stations: rows,
+    };
+  });
+
+  /* 資料版本：票數或畫面內容有變才會改變，供前端判斷是否需要更新 */
+  const tallyKey = sha([done.length, counting, [...totals], invalid]);
+  const version = sha([
+    tallyKey,
+    election.status,
+    election.updated_at,
+    election.is_demo,
+    candidates.map((c) => [c.id, c.number, c.name, c.party, c.party_color, c.photo_url, c.is_elected]),
+    announcements.map((a) => [a.id, a.updated_at]),
+  ]);
+
+  const lastChange = [election.updated_at, ...done.map((s) => s.counted_at)].filter(Boolean).sort().pop();
+
+  const results = {
+    version,
+    serverTime: new Date().toISOString(),
+    lastChangedAt: lastChange,
+    election: {
+      id: election.id,
+      name: election.name,
+      area: election.area,
+      commissionName: election.commission_name,
+      electionDate: election.election_date,
+      status: election.status,
+      isDemo: election.is_demo,
+      finishedAt: election.finished_at,
+    },
+    progress: {
+      total: stations.length,
+      done: done.length,
+      counting,
+      percent: stations.length ? done.length / stations.length : 0,
+    },
+    turnout: {
+      electors: electorsAll,
+      electorsCounted: electorsDone,
+      cast,
+      valid,
+      invalid,
+      rate: electorsDone > 0 ? cast / electorsDone : 0,
+    },
+    candidates: list,
+    leader: first ? { id: first.id, lead, secured } : null,
+    recent,
+    announcements: announcements.map((a) => ({
+      id: a.id,
+      title: a.title,
+      level: a.level,
+      pinned: a.pinned,
+      createdAt: a.created_at,
+    })),
+  };
+
+  return { results, villages, tallyKey };
+}
+
+/** 取得目前選舉的完整計算結果（3 秒快取，避免大量連線同時打資料庫） */
+async function getBundle(force = false) {
+  if (!force && cache && Date.now() - cache.at < TTL_MS) return cache.data;
+  if (inflight) return inflight;
+  inflight = (async () => {
+    try {
+      const election = await getCurrentElection();
+      const data = election ? compute(election, await loadRaw(election)) : null;
+      cache = { at: Date.now(), data };
+      return data;
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
+}
+
+function invalidate() {
+  cache = null;
+}
+
+module.exports = { getBundle, getCurrentElection, compute, invalidate };

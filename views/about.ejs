@@ -1,0 +1,34 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main id="main" class="wrap main narrow">
+  <div class="page-h">
+    <h1>資料說明</h1>
+    <p>說明本站各項開票數字的計算方式與更新時機。</p>
+  </div>
+
+  <article class="panel pad prose">
+    <h2>開票數字從何而來</h2>
+    <p>各投開票所完成唱票、核對並經主任管理員確認後，由選舉委員會工作人員輸入系統。系統只會把「已完成開票」的投開票所列入公布的得票數，尚在開票中的投開票所不會提前顯示。</p>
+
+    <h2>得票率與投票率</h2>
+    <p><b>得票率</b>＝候選人得票數 ÷ 有效票總數。<b>投票率</b>＝已開票投開票所的投票數（有效票加無效票）÷ 這些投開票所的選舉人數，因此在開票進行中，投票率代表「已開出部分」的投票情形。</p>
+
+    <h2>更新方式</h2>
+    <p>本站使用即時連線技術，資料有變動時會直接顯示在畫面上，不需要重新整理。頁面右上角會顯示連線狀態；若連線中斷，頁面會自動重新連線，期間每 10 秒向伺服器取得一次最新資料。</p>
+
+    <h2>當選標示</h2>
+    <p>各投開票所全數開票完成、經選舉委員會確認後，才會公告當選人並於本站標示「當選」。在此之前，即使得票領先，也不代表已當選。</p>
+
+    <h2>選舉資訊</h2>
+    <dl class="kv">
+      <div><dt>選舉名稱</dt><dd><%= results.election.name %></dd></div>
+      <div><dt>選舉區</dt><dd><%= results.election.area %></dd></div>
+      <% if (results.election.electionDate) { %><div><dt>投票日期</dt><dd><%= results.election.electionDate %></dd></div><% } %>
+      <div><dt>主辦單位</dt><dd><%= results.election.commissionName %></dd></div>
+      <div><dt>投開票所總數</dt><dd><%= results.progress.total %> 所</dd></div>
+    </dl>
+  </article>
+</main>
+
+<%- include('partials/footer', { scripts: [] }) %>

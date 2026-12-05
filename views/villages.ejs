@@ -1,0 +1,26 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main id="main" class="wrap main">
+  <div class="page-h">
+    <h1>各里開票明細</h1>
+    <p>依「里」彙整已完成開票的投開票所，點選里別可展開各投開票所的結果。</p>
+  </div>
+
+  <div class="tools">
+    <label class="search"><span class="vh">搜尋里別或投開票所</span><input id="q" type="search" placeholder="搜尋里別或投開票所" autocomplete="off"></label>
+    <span class="tools-n" id="v-count"></span>
+  </div>
+
+  <div class="panel">
+    <div class="table-wrap">
+      <table class="vt" id="vt">
+        <thead id="vt-head"></thead>
+        <tbody id="vt-body"><tr><td class="loading">載入中…</td></tr></tbody>
+        <tfoot id="vt-foot"></tfoot>
+      </table>
+    </div>
+  </div>
+</main>
+
+<%- include('partials/footer', { scripts: ['villages'] }) %>

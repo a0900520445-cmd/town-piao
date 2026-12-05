@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title><%= pageTitle %>｜開票管理後台</title>
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/admin.css?v=<%= assetVersion %>">
+</head>
+<body class="admin" data-page="<%= page %>">
+  <aside class="side">
+    <a class="side-brand" href="/admin/dashboard">
+      <img src="/img/emblem.svg" alt="" width="34" height="34">
+      <span>開票管理後台</span>
+    </a>
+    <nav aria-label="後台選單">
+      <% var lastGroup = ''; nav.forEach(function (n) { %>
+        <% if (n.group !== lastGroup) { lastGroup = n.group; %><p class="side-group"><%= n.group %></p><% } %>
+        <a href="/admin/<%= n.key %>" <%- n.key === page ? 'aria-current="page"' : '' %>><%= n.title %></a>
+      <% }) %>
+    </nav>
+    <div class="side-foot">
+      <a class="who" href="/admin/account">
+        <strong><%= admin.displayName %></strong>
+        <span><%= { super: '超級管理員', manager: '資料管理員', operator: '開票人員' }[admin.role] %></span>
+      </a>
+      <div class="side-links">
+        <a href="/" target="_blank" rel="noopener">開啟前台</a>
+        <button type="button" id="logout">登出</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <h1><%= pageTitle %></h1>
+      <div id="top-actions" class="top-actions"></div>
+    </header>
+    <div id="view" class="view"><p class="loading">載入中…</p></div>
+  </div>
+
+  <dialog id="dlg"></dialog>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script type="application/json" id="boot"><%- jsonForScript({ admin: admin }) %></script>
+  <script src="/js/common.js?v=<%= assetVersion %>"></script>
+  <script src="/js/admin/core.js?v=<%= assetVersion %>"></script>
+  <script src="/js/admin/<%= page %>.js?v=<%= assetVersion %>"></script>
+</body>
+</html>
