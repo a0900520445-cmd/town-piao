@@ -1,9 +1,11 @@
 'use strict';
 const { createClient } = require('@supabase/supabase-js');
+const WebSocket = require('ws');
 const config = require('./config');
 
 const db = createClient(config.supabaseUrl, config.supabaseKey, {
   auth: { persistSession: false, autoRefreshToken: false },
+  realtime: { transport: WebSocket },
 });
 
 class DbError extends Error {
