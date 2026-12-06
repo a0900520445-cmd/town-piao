@@ -1,0 +1,36 @@
+<%- include('partials/head') %>
+<%- include('partials/header') %>
+
+<main id="main" class="wrap main" data-candidate="<%= candidate.id %>">
+  <nav class="crumb" aria-label="導覽路徑"><a href="/">即時開票</a><span>候選人</span><span><%= candidate.name %></span></nav>
+
+  <section class="profile panel" style="--party: <%= candidate.party_color %>">
+    <div class="profile-photo">
+      <img src="<%= candidate.photo_url || '/img/silhouette.svg' %>" alt="<%= candidate.name %>" width="160" height="192">
+    </div>
+    <div class="profile-body">
+      <div class="profile-top">
+        <span class="no-box" aria-label="第 <%= candidate.number %> 號"><%= candidate.number %></span>
+        <div>
+          <h1><%= candidate.name %></h1>
+          <p class="party"><i></i><%= candidate.party %></p>
+        </div>
+        <span class="stamp" id="c-stamp" hidden><img src="/img/elected.svg" alt="" width="64" height="64"><b>當選</b></span>
+      </div>
+      <% if (candidate.slogan) { %><p class="slogan"><%= candidate.slogan %></p><% } %>
+      <% if (candidate.bio) { %><p class="bio"><%= candidate.bio %></p><% } %>
+      <dl class="profile-stats">
+        <div><dt>得票數</dt><dd id="c-votes">—</dd></div>
+        <div><dt>得票率</dt><dd id="c-share">—</dd></div>
+        <div><dt>目前名次</dt><dd id="c-rank">—</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header class="panel-h"><h2>各里得票情形</h2></header>
+    <div id="c-villages" class="vlist"><p class="loading">載入中…</p></div>
+  </section>
+</main>
+
+<%- include('partials/footer', { scripts: ['candidate'] }) %>
