@@ -23,7 +23,7 @@ async function findInElection(id, election) {
   return rows[0];
 }
 
-const allStations = async (election) => unwrap(await db.from('stations').select('*').eq('election_id', election.id).order('code').limit(5000));
+const allStations = async (election) => fetchAll(() => db.from('stations').select('*').eq('election_id', election.id).order('code'));
 
 /** 各投開票所目前已開出的票數（有效＋無效）；調整選舉人數時不可低於此數 */
 async function castMap(election, stations) {

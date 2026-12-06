@@ -1,7 +1,7 @@
 'use strict';
 const router = require('express').Router();
 const h = require('../../utils/asyncHandler');
-const { db, unwrap } = require('../../db');
+const { db, unwrap, fetchAll } = require('../../db');
 const { requireRole } = require('../../middleware/auth');
 const { schemas, parse } = require('../../validators');
 const { requireCurrent } = require('../../services/elections');
@@ -19,7 +19,7 @@ router.get(
     const election = await requireCurrent();
     const [candidates, stations, plan] = await Promise.all([
       db.from('candidates').select('id,number,name,party,party_color').eq('election_id', election.id).order('number').then(unwrap),
-      db.from('stations').select('electors').eq('election_id', election.id).limit(5000).then(unwrap),
+      fetchAll(() => db.from('stations').select('electors').eq('election_id', election.id).order('id')),
       autocount.latest(election.id),
     ]);
     res.json({

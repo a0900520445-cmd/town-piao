@@ -1,7 +1,7 @@
 'use strict';
 const router = require('express').Router();
 const h = require('../../utils/asyncHandler');
-const { db, unwrap } = require('../../db');
+const { db, unwrap, fetchAll } = require('../../db');
 const { requireRole } = require('../../middleware/auth');
 const { schemas, parse } = require('../../validators');
 const { HttpError } = require('../../utils/httpError');
@@ -57,7 +57,8 @@ router.put(
     const data = parse(schemas.election, req.body);
     await find(req.params.id);
     if (data.totalElectors > 0) {
-      const used = unwrap(await db.from('stations').select('electors').eq('election_id', req.params.id).limit(5000)).reduce((a, s) => a + s.electors, 0);
+      const usedRows = await fetchAll(() => db.from('stations').select('electors').eq('election_id', req.params.id).order('id'));
+      const used = usedRows.reduce((a, s) => a + s.electors, 0);
       if (data.totalElectors < used) {
         throw new HttpError(422, `總選舉人數不可小於各投開票所已分配的 ${used.toLocaleString('en-US')} 人`, 'VALIDATION', 'totalElectors');
       }

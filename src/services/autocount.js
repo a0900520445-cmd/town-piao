@@ -9,7 +9,7 @@
  *      但時間一到，所有人都剛好停在設定的最終票數。
  * 計畫完全由「已經過的時間比例」決定，伺服器重新啟動後也能接著跑。
  */
-const { db, unwrap } = require('../db');
+const { db, unwrap, fetchAll } = require('../db');
 const { requireCurrent } = require('./elections');
 const snapshots = require('./snapshots');
 const publisher = require('./publisher');
@@ -253,7 +253,7 @@ async function start(input) {
   if (election.status === 'finished') throw new HttpError(409, '選舉已結束，請先由超級管理員重新開啟，才能自動開票');
 
   const candidates = unwrap(await db.from('candidates').select('*').eq('election_id', election.id).order('number'));
-  const stations = unwrap(await db.from('stations').select('*').eq('election_id', election.id).order('code').limit(5000));
+  const stations = await fetchAll(() => db.from('stations').select('*').eq('election_id', election.id).order('code'));
   if (candidates.length < 2) throw new HttpError(409, '至少需要兩位候選人才能自動開票');
   if (!stations.length) throw new HttpError(409, '尚未建立投開票所');
 
