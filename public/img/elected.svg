@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="當選">
-  <!-- 圈選工具蓋出來的「卜」章：外圈、內圈，中間一個卜 -->
-  <circle cx="50" cy="50" r="45" fill="none" stroke="#c0281f" stroke-width="6"/>
-  <circle cx="50" cy="50" r="36" fill="none" stroke="#c0281f" stroke-width="2" opacity=".55"/>
-  <g fill="none" stroke="#c0281f" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M47 21V79"/>
-    <path d="M47 43L69 58"/>
-  </g>
-</svg>
